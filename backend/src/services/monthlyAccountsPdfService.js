@@ -68,15 +68,15 @@ const drawImportantBackendExpensesFooter = (doc) => {
   for (let page = range.start; page < range.start + range.count; page += 1) {
     doc.switchToPage(page);
     doc.save();
-    const lineY = PAGE.height - 53;
+    const lineY = PAGE.height - 66;
     doc.moveTo(PAGE.margin, lineY).lineTo(PAGE.width - PAGE.margin, lineY)
       .lineWidth(0.5).strokeColor(COLORS.border).stroke();
     setFont(doc, true);
     doc.fontSize(8).fillColor(COLORS.text)
-      .text("Important Backend Expenses", PAGE.margin, PAGE.height - 45, { lineBreak: false });
+      .text("Important Backend Expenses", PAGE.margin, PAGE.height - 58, { lineBreak: false });
     setFont(doc);
     doc.fontSize(7.5).fillColor(COLORS.text)
-      .text("Rental Expenses and Software expenses are administrative work. All of this administrative work is done in the backend only.", PAGE.margin, PAGE.height - 33, {
+      .text("Rental Expenses and Software expenses are administrative work. All of this administrative work is done in the backend only.", PAGE.margin, PAGE.height - 46, {
         width: PAGE.width - PAGE.margin * 2,
         lineBreak: false,
       });
