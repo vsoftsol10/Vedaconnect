@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Ellipsis, Eye, Loader2, Pencil, Plus, Trash2, Trophy, X } from "lucide-react";
+import { Ellipsis, Eye, IndianRupee, Loader2, Pencil, Plus, Trash2, Trophy, X } from "lucide-react";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import AdminHeader from "../../components/admin/AdminHeader";
 import PeriodHubFilter from "../../components/admin/PeriodHubFilter";
@@ -148,8 +148,8 @@ const AdminLeaderboard = () => {
   const [editingEntry, setEditingEntry] = useState(null);
   const [viewingEntry, setViewingEntry] = useState(null);
 
-  const load = useCallback(async () => {
-    setIsLoading(true);
+  const load = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setIsLoading(true);
     setError("");
     try {
       const leaderboardData = await getAdminLeaderboard({ period: periodState.period, value: periodState.range.value, hub });
@@ -157,17 +157,35 @@ const AdminLeaderboard = () => {
     } catch (err) {
       setError(err.message);
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   }, [periodState.period, periodState.range.value, hub]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const refresh = () => { if (!document.hidden) load({ silent: true }); };
+    const timer = window.setInterval(refresh, 10000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [load]);
   useEffect(() => {
     getHubs()
       .then(setHubs)
       .catch((err) => setHubError(err?.response?.data?.message || err.message || "Could not load hubs."))
       .finally(() => setIsLoadingHubs(false));
   }, []);
+
+  const lifetimeBusinessTotals = leaderboard.lifetimeBusinessTotals;
+  const hasLifetimeBusinessTotals = Boolean(
+    lifetimeBusinessTotals &&
+    Number.isFinite(Number(lifetimeBusinessTotals.totalBusinessGiven)) &&
+    Number.isFinite(Number(lifetimeBusinessTotals.totalBusinessAchieved))
+  );
+  const totalBusinessGiven = Number(lifetimeBusinessTotals?.totalBusinessGiven || 0);
+  const totalBusinessAchieved = Number(lifetimeBusinessTotals?.totalBusinessAchieved || 0);
 
   const ensureMembersLoaded = async () => {
     if (!membersLoaded) {
@@ -240,6 +258,27 @@ const AdminLeaderboard = () => {
               <div className="flex items-center gap-2"><Trophy className="h-6 w-6 text-amber-500" /><h1 className="text-2xl font-bold text-gray-900">Awards & Leaderboard</h1></div>
               <p className="mt-1 text-gray-500">Recognize member achievement through referrals and business growth.</p>
             </div>
+            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+                <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><IndianRupee className="h-5 w-5" /></span>
+                <p className="text-2xl font-bold text-gray-900">{hasLifetimeBusinessTotals ? formatCurrency(totalBusinessGiven) : "—"}</p>
+                <p className="mt-1 text-sm font-medium text-gray-700">Total Business Given</p>
+                <p className="mt-0.5 text-xs text-gray-400">All recorded activity, from the beginning</p>
+              </div>
+              <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+                <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green-600"><IndianRupee className="h-5 w-5" /></span>
+                <p className="text-2xl font-bold text-gray-900">{hasLifetimeBusinessTotals ? formatCurrency(totalBusinessAchieved) : "—"}</p>
+                <p className="mt-1 text-sm font-medium text-gray-700">Total Business Achieved</p>
+                <p className="mt-0.5 text-xs text-gray-400">All recorded activity, from the beginning</p>
+              </div>
+              <div className="rounded-2xl border border-amber-100 bg-amber-50/60 p-5 shadow-sm sm:col-span-2 xl:col-span-1">
+                <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><IndianRupee className="h-5 w-5" /></span>
+                <p className="text-2xl font-bold text-gray-900">{hasLifetimeBusinessTotals ? formatCurrency(totalBusinessGiven + totalBusinessAchieved) : "—"}</p>
+                <p className="mt-1 text-sm font-medium text-gray-700">Total = Business Giver + Achiever</p>
+                <p className="mt-0.5 text-xs text-gray-500">Combined lifetime value</p>
+              </div>
+            </div>
+            {!hasLifetimeBusinessTotals && !isLoading && <p role="status" className="mt-3 text-sm text-amber-800">The API response is missing lifetime totals. Deploy the latest backend code to the API used by this page.</p>}
             <div className="mt-5 flex flex-col gap-3">
               <PeriodHubFilter periodState={periodState} hub={hub} onHubChange={setHub} hubs={hubs} />
               <button type="button" onClick={() => openManualEntry()} disabled={isLoadingHubs || isLoadingMembers || Boolean(hubError)} className="inline-flex min-h-11 self-start items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-sm font-semibold text-gray-900 hover:bg-amber-300 disabled:cursor-wait disabled:opacity-60">

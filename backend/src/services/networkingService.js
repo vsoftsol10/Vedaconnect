@@ -593,7 +593,45 @@ export const getAdminLeaderboard = async ({ period, value, hub } = {}) => {
     end: range.end,
     activityEntries,
     winners: winners.sort((a, b) => new Date(b.weekStart) - new Date(a.weekStart) || a.activityType.localeCompare(b.activityType)),
+    lifetimeBusinessTotals: await getLifetimeBusinessTotals(),
   };
+};
+
+export const getLifetimeBusinessTotals = async () => {
+  const [referralWeeks, businessWeeks, manualAwardWeeks] = await Promise.all([
+    prisma.referralGiven.groupBy({ by: ["giverId", "weekStart"], _sum: { amount: true } }),
+    prisma.businessReceived.groupBy({ by: ["receiverId", "weekStart"], _sum: { amount: true } }),
+    prisma.manualWeeklyAwardEntry.findMany({
+      select: { userId: true, weekStart: true, referralAmount: true, businessAmount: true },
+    }),
+  ]);
+
+  // Manual weekly entries replace portal activity for that member and week.
+  const weeklyBusiness = new Map();
+  const weekKey = (userId, weekStart) => `${userId}:${weekStart.toISOString().slice(0, 10)}`;
+  referralWeeks.forEach(({ giverId, weekStart, _sum }) => {
+    weeklyBusiness.set(weekKey(giverId, weekStart), {
+      referralAmount: Number(_sum.amount || 0),
+      businessAmount: 0,
+    });
+  });
+  businessWeeks.forEach(({ receiverId, weekStart, _sum }) => {
+    const key = weekKey(receiverId, weekStart);
+    const totals = weeklyBusiness.get(key) || { referralAmount: 0, businessAmount: 0 };
+    totals.businessAmount = Number(_sum.amount || 0);
+    weeklyBusiness.set(key, totals);
+  });
+  manualAwardWeeks.forEach(({ userId, weekStart, referralAmount, businessAmount }) => {
+    weeklyBusiness.set(weekKey(userId, weekStart), {
+      referralAmount: Number(referralAmount || 0),
+      businessAmount: Number(businessAmount || 0),
+    });
+  });
+
+  return [...weeklyBusiness.values()].reduce((totals, week) => ({
+    totalBusinessGiven: totals.totalBusinessGiven + week.referralAmount,
+    totalBusinessAchieved: totals.totalBusinessAchieved + week.businessAmount,
+  }), { totalBusinessGiven: 0, totalBusinessAchieved: 0 });
 };
 
 export const getManualWeeklyAwardActivity = async ({ userId, weekStart }) => {

@@ -22,7 +22,7 @@ export const getDashboardStats = async () => {
     where: { status: "PUBLISHED", eventDate: { gte: new Date() } },
   });
 
-  const [membershipRevenue, eventRegistrations, referralWeeks, businessWeeks, manualAwardWeeks] = await Promise.all([
+  const [membershipRevenue, eventRegistrations] = await Promise.all([
     prisma.membership.aggregate({
       where: { paymentStatus: "PAID" },
       _sum: { amount: true },
@@ -31,48 +31,13 @@ export const getDashboardStats = async () => {
       where: { paymentStatus: "PAID" },
       include: { event: { select: { registrationAmount: true } } },
     }),
-    prisma.referralGiven.groupBy({
-      by: ["giverId", "weekStart"],
-      _sum: { amount: true },
-    }),
-    prisma.businessReceived.groupBy({
-      by: ["receiverId", "weekStart"],
-      _sum: { amount: true },
-    }),
-    prisma.manualWeeklyAwardEntry.findMany({
-      select: { userId: true, weekStart: true, referralAmount: true, businessAmount: true },
-    }),
   ]);
   const eventRevenue = eventRegistrations.reduce(
     (sum, r) => sum + Number(r.event.registrationAmount), 0
   );
   const totalRevenue = Number(membershipRevenue._sum.amount || 0) + eventRevenue;
 
-  // Manual weekly entries replace portal activity for that member and week.
-  const weeklyBusiness = new Map();
-  const weekKey = (userId, weekStart) => `${userId}:${weekStart.toISOString().slice(0, 10)}`;
-  referralWeeks.forEach(({ giverId, weekStart, _sum }) => {
-    const key = weekKey(giverId, weekStart);
-    weeklyBusiness.set(key, { referralAmount: Number(_sum.amount || 0), businessAmount: 0 });
-  });
-  businessWeeks.forEach(({ receiverId, weekStart, _sum }) => {
-    const key = weekKey(receiverId, weekStart);
-    const totals = weeklyBusiness.get(key) || { referralAmount: 0, businessAmount: 0 };
-    totals.businessAmount = Number(_sum.amount || 0);
-    weeklyBusiness.set(key, totals);
-  });
-  manualAwardWeeks.forEach(({ userId, weekStart, referralAmount, businessAmount }) => {
-    weeklyBusiness.set(weekKey(userId, weekStart), {
-      referralAmount: Number(referralAmount || 0),
-      businessAmount: Number(businessAmount || 0),
-    });
-  });
-  const businessTotals = [...weeklyBusiness.values()].reduce((totals, week) => ({
-    totalBusinessGiven: totals.totalBusinessGiven + week.referralAmount,
-    totalBusinessAchieved: totals.totalBusinessAchieved + week.businessAmount,
-  }), { totalBusinessGiven: 0, totalBusinessAchieved: 0 });
-
-  return { totalMembers, totalHubs, upcomingEvents, totalRevenue, ...businessTotals };
+  return { totalMembers, totalHubs, upcomingEvents, totalRevenue };
 };
 
 export const getMembersByHub = async () => {

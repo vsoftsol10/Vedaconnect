@@ -104,8 +104,6 @@ const AdminDashboard = () => {
             <StatCard icon={Building2} iconBg="bg-green-50 text-green-600" value={stats.totalHubs} label="Total Hubs" trend="Active hubs" />
             <StatCard icon={Calendar} iconBg="bg-blue-50 text-blue-600" value={stats.upcomingEvents} label="Upcoming Events" />
             <StatCard icon={IndianRupee} iconBg="bg-amber-50 text-amber-600" value={`₹${stats.totalRevenue.toLocaleString("en-IN")}`} label="Total Revenue" />
-            <StatCard icon={IndianRupee} iconBg="bg-blue-50 text-blue-600" value={`₹${Number(stats.totalBusinessGiven || 0).toLocaleString("en-IN")}`} label="Total Business Given" trend="Business Giver activity" />
-            <StatCard icon={IndianRupee} iconBg="bg-green-50 text-green-600" value={`₹${Number(stats.totalBusinessAchieved || 0).toLocaleString("en-IN")}`} label="Total Business Achieved" trend="Business Achiever activity" />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
