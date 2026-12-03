@@ -99,7 +99,7 @@ const AdminDashboard = () => {
           <p className="text-gray-500 mb-6">Community overview at a glance.</p>
           {dashboardError && <p role="status" className="mb-5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">Could not refresh dashboard data: {dashboardError}</p>}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
             <StatCard icon={Users} iconBg="bg-amber-50 text-amber-600" value={stats.totalMembers} label="Total Members" />
             <StatCard icon={Building2} iconBg="bg-green-50 text-green-600" value={stats.totalHubs} label="Total Hubs" trend="Active hubs" />
             <StatCard icon={Calendar} iconBg="bg-blue-50 text-blue-600" value={stats.upcomingEvents} label="Upcoming Events" />

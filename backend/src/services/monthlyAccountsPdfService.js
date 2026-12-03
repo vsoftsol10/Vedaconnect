@@ -44,7 +44,7 @@ const drawTable = (doc, x, y, widths, headers, rows, options = {}) => {
   };
   let cursor = drawHeader(y);
   rows.forEach((row, rowIndex) => {
-    if (cursor + rowHeight > PAGE.height - 28) {
+    if (cursor + rowHeight > PAGE.height - 86) {
       doc.addPage({ size: "A4", layout: "landscape", margin: PAGE.margin });
       cursor = drawHeader(38);
     }
@@ -61,6 +61,27 @@ const drawTable = (doc, x, y, widths, headers, rows, options = {}) => {
     cursor += rowHeight;
   });
   return cursor;
+};
+
+const drawImportantBackendExpensesFooter = (doc) => {
+  const range = doc.bufferedPageRange();
+  for (let page = range.start; page < range.start + range.count; page += 1) {
+    doc.switchToPage(page);
+    doc.save();
+    const lineY = PAGE.height - 53;
+    doc.moveTo(PAGE.margin, lineY).lineTo(PAGE.width - PAGE.margin, lineY)
+      .lineWidth(0.5).strokeColor(COLORS.border).stroke();
+    setFont(doc, true);
+    doc.fontSize(8).fillColor(COLORS.text)
+      .text("Important Backend Expenses", PAGE.margin, PAGE.height - 45, { lineBreak: false });
+    setFont(doc);
+    doc.fontSize(7.5).fillColor(COLORS.text)
+      .text("Rental Expenses and Software expenses are administrative work. All of this administrative work is done in the backend only.", PAGE.margin, PAGE.height - 33, {
+        width: PAGE.width - PAGE.margin * 2,
+        lineBreak: false,
+      });
+    doc.restore();
+  }
 };
 
 const drawSummaryRows = (doc, x, y, width, rows) => {
@@ -173,6 +194,7 @@ export const buildMonthlyAccountsPdf = async ({ hubId, month, year }) => {
   const rightBottom = drawTable(doc, rightX, rightY, [27, 76, 83, colWidth - 27 - 76 - 83 - 68, 68], ["S.No", "Meeting date", "Category", "Expense details", "Amount (Rs.)"], expenseRows, { headerColor: COLORS.paleGold, align: ["center", "center", "left", "left", "right"], headerAlign: ["center", "center", "left", "left", "right"] });
   drawSummaryRows(doc, rightX, rightBottom, colWidth, [{ label: "TOTAL EXPENSES", value: money(totalExpenses) }]);
 
+  drawImportantBackendExpensesFooter(doc);
   doc.end();
   const buffer = await result;
   return { buffer, filename: monthlyAccountsPdfFilename(hub.name, month, year) };
