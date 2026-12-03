@@ -24,6 +24,9 @@ const StatCard = ({ icon: Icon, iconBg, value, label, trend }) => (
 
 const AdminDashboard = () => {
   const [data, setData] = useState(null);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [recentPage, setRecentPage] = useState(1);
   const [recentRows, setRecentRows] = useState(10);
   const [hubPage, setHubPage] = useState(1);
@@ -32,14 +35,57 @@ const AdminDashboard = () => {
   const [registrationRows, setRegistrationRows] = useState(10);
   const [birthdays, setBirthdays] = useState([]);
 
-  useEffect(() => { getAdminDashboard().then(setData); }, []);
+  useEffect(() => {
+    let active = true;
+    const refreshDashboard = () => {
+      if (document.hidden) return;
+      getAdminDashboard()
+        .then((dashboard) => {
+          if (!active) return;
+          setData(dashboard);
+          setDashboardError("");
+        })
+        .catch((error) => {
+          if (active) setDashboardError(error.message || "Could not load dashboard data.");
+        })
+        .finally(() => { if (active) setDashboardLoading(false); });
+    };
+    refreshDashboard();
+    const timer = window.setInterval(refreshDashboard, 10000);
+    window.addEventListener("focus", refreshDashboard);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshDashboard);
+    };
+  }, [reloadKey]);
   useEffect(() => { getUpcomingBirthdays().then(setBirthdays).catch(() => {}); }, []);
 
   const visibleRecent = usePagination(data?.recentMembers || [], recentPage, recentRows);
   const visibleHubs = usePagination(data?.membersByHub || [], hubPage, hubRows);
   const visibleRegistrations = usePagination(data?.eventRegistrations || [], registrationPage, registrationRows);
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <div className="flex min-h-screen bg-stone-50">
+        <AdminSidebar />
+        <div className="min-w-0 flex-1">
+          <AdminHeader />
+          <main className="px-4 py-6 sm:px-6 md:p-8">
+            <h2 className="mb-1 text-2xl font-bold text-gray-900">Dashboard</h2>
+            {dashboardError ? (
+              <div role="alert" className="mt-5 rounded-xl border border-red-100 bg-red-50 px-5 py-4 text-sm text-red-700">
+                <p>{dashboardError}</p>
+                <button type="button" onClick={() => { setDashboardLoading(true); setDashboardError(""); setReloadKey((key) => key + 1); }} className="mt-3 font-semibold underline">Try again</button>
+              </div>
+            ) : (
+              <p role="status" className="mt-5 text-gray-500">{dashboardLoading ? "Loading dashboard…" : "Dashboard data is not available."}</p>
+            )}
+          </main>
+        </div>
+      </div>
+    );
+  }
 
   const { stats, membersByHub, recentMembers, eventRegistrations } = data;
 
@@ -51,12 +97,15 @@ const AdminDashboard = () => {
         <main className="px-4 py-6 sm:px-6 md:p-8">
           <h2 className="text-2xl font-bold text-gray-900 mb-1">Dashboard</h2>
           <p className="text-gray-500 mb-6">Community overview at a glance.</p>
+          {dashboardError && <p role="status" className="mb-5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">Could not refresh dashboard data: {dashboardError}</p>}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
             <StatCard icon={Users} iconBg="bg-amber-50 text-amber-600" value={stats.totalMembers} label="Total Members" />
             <StatCard icon={Building2} iconBg="bg-green-50 text-green-600" value={stats.totalHubs} label="Total Hubs" trend="Active hubs" />
             <StatCard icon={Calendar} iconBg="bg-blue-50 text-blue-600" value={stats.upcomingEvents} label="Upcoming Events" />
             <StatCard icon={IndianRupee} iconBg="bg-amber-50 text-amber-600" value={`₹${stats.totalRevenue.toLocaleString("en-IN")}`} label="Total Revenue" />
+            <StatCard icon={IndianRupee} iconBg="bg-blue-50 text-blue-600" value={`₹${Number(stats.totalBusinessGiven || 0).toLocaleString("en-IN")}`} label="Total Business Given" trend="Business Giver activity" />
+            <StatCard icon={IndianRupee} iconBg="bg-green-50 text-green-600" value={`₹${Number(stats.totalBusinessAchieved || 0).toLocaleString("en-IN")}`} label="Total Business Achieved" trend="Business Achiever activity" />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
